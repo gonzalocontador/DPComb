@@ -1,0 +1,5 @@
+^DPComb\.Rproj$
+^\.Rproj\.user$
+^\.vscode$
+^data-raw$
+^tests/mytests\.R$
