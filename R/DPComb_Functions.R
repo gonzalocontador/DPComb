@@ -40,9 +40,9 @@
 #' @references
 #' Lancaster, HO (1949). The combination of probabilities arising from data in discrete distributions. Biometrika, 36(3/4), 370-382.
 #' 
-#' Contador, Gonzalo and Wu, Zheyang (2024). A minimum Wasserstein distance approach to Fisher's combination of independent, discrete p-values. arXiv:2309.07692.
-#' 
-#' Contador, Gonzalo and Wu, Zheyang (2025). Optimal methods for adjusting and combining independent discrete p-values.
+#' Contador, Gonzalo and Wu, Zheyang (2025). A minimum Wasserstein distance approach to Fisher's combination of independent, discrete p-values. Scandinavian Journal of Statistics, 52(3), 1281-1300.
+#'
+#' Contador, Gonzalo and Wu, Zheyang (2026). Optimal Adjustment and Combination of Independent Discrete p-Values. Under revision at the Journal of Computational and Graphical Statistics.
 #' @examples
 #' # Example 1: p-values from the same distribution
 #' p_supports <- seq(0.01, 1, length.out = 100)
@@ -121,7 +121,7 @@
 #'                        list(distn = "binom", size = 5, prob = 0.3))
 #' sapply(methods, function(m) DPComb_tests(ps=ps, x_distn_params=x_distn_params, method=m))
 #' 
-#' @importFrom stats pgamma dbinom dgeom dhyper dist dnbinom dnorm dpois pnorm qgeom qnbinom qnorm qpois
+#' @importFrom stats pgamma dbinom dgeom dhyper dnbinom dnorm dpois pnorm qgeom qnbinom qnorm qpois
 #' @export
 #' 
 DPComb_tests <- function(ps = NULL, p_supports = NULL, 

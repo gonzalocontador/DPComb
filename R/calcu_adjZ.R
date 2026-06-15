@@ -150,3 +150,101 @@ computeZmoment  <- function(p_support, method="fisher_mean") {
     
     return(list(Zmean = Zmean, Zvar = Zvar))
 }
+
+
+#' @title Type I Error Accuracy Metrics for Method Selection
+#' @description Computes the two metrics recommended for comparing and selecting discrete p-value combination methods: the variance ratio \eqn{\mathrm{Var}(Z)/\mathrm{Var}(Y)} and the normalized (scaled) Wasserstein distance \eqn{W_2(Z,\tilde{Y})/\mathrm{SD}(Y)}. Here \eqn{Z} is the adjusted discrete statistic, \eqn{Y} is the continuous reference null, and \eqn{\tilde{Y}} is the moment-matched continuous surrogate used in the testing procedure. A higher variance ratio (closer to 1) and a smaller normalized distance both indicate more accurate finite-sample Type I error control.
+#' @param p_support A valid p-value support vector: nonnegative, nondecreasing, and ending at 1, characterizing the null distribution of the discrete p-value.
+#' @param method The combination method, one of "fisher_mean" (default), "fisher_median", "pearson", "george", "stouffer", or "edgington".
+#' @return A list with the following elements:
+#'   \item{var_Z}{The variance of the adjusted statistic \eqn{Z}.}
+#'   \item{var_Y}{The variance of the continuous reference null \eqn{Y}, a known constant per method: 4 for Fisher and Pearson, \eqn{\pi^2/3} for George, 1 for Stouffer, and 1/12 for Edgington.}
+#'   \item{var_ratio}{The variance ratio \eqn{\mathrm{Var}(Z)/\mathrm{Var}(Y)}, which lies in \eqn{[0,1]}.}
+#'   \item{W2}{The Wasserstein-2 distance \eqn{W_2(Z,\tilde{Y})} between \eqn{Z} and the moment-matched surrogate \eqn{\tilde{Y}}.}
+#'   \item{norm_dist}{The normalized distance \eqn{W_2(Z,\tilde{Y})/\mathrm{SD}(Y)}.}
+#' @details
+#' The surrogate \eqn{\tilde{Y}} matches the first two moments of \eqn{Z}: a gamma distribution for Fisher's and Pearson's methods, and a normal distribution for George's, Stouffer's, and Edgington's methods. The Wasserstein distance is computed under the optimal (quantile) coupling,
+#' \deqn{W_2^2(Z,\tilde{Y}) = \sum_i \int_{\tilde{G}^{-1}(P(Z<z_i))}^{\tilde{G}^{-1}(P(Z\le z_i))} (z_i-y)^2 \tilde{g}(y)\,dy,}
+#' where \eqn{\tilde{G}} and \eqn{\tilde{g}} are the CDF and density of \eqn{\tilde{Y}}. The integral over each atom is evaluated numerically. For the non-i.i.d. case, the average variance ratio \eqn{\sum_j \mathrm{Var}(Z_j)/(n\,\mathrm{Var}(Y))} can be obtained by averaging \code{var_ratio} across the component supports.
+#' @references
+#' Contador, Gonzalo and Wu, Zheyang (2026). Optimal Adjustment and Combination of Independent Discrete p-Values. Under revision at the Journal of Computational and Graphical Statistics.
+#' @examples
+#' # Distribution P_L (large mass at small p-values), cf. Table 4 of Contador and Wu (2026).
+#' p_support <- c(0.40, (41:100) / 100)
+#' methods <- c("fisher_mean", "pearson", "stouffer", "edgington", "george")
+#' round(sapply(methods, function(m) unlist(accuracy_metrics(p_support, m))), 3)
+#' @importFrom stats integrate qgamma dgamma qnorm dnorm
+#' @export
+accuracy_metrics <- function(p_support, method = "fisher_mean") {
+  # Validate p_support (same checks as computeZmoment)
+  if (any(p_support < -1e-8) || any(diff(p_support) < -1e-8) || any(p_support > 1 + 1e-8)) {
+    stop("Invalid p_support vector. Its elements must be nonnegative, nondecreasing, and not larger than 1.")
+  }
+
+  # Variance of the continuous reference null Y = G^{-1}(U)
+  var_Y <- switch(method,
+                  fisher_mean   = 4,
+                  fisher_median = 4,
+                  pearson       = 4,
+                  george        = pi^2 / 3,
+                  stouffer      = 1,
+                  edgington     = 1 / 12,
+                  stop("Invalid method. Choose one of 'fisher_mean', 'fisher_median', 'pearson', 'george', 'stouffer', or 'edgington'."))
+
+  # Mean and variance of the adjusted statistic Z (canonical, from computeZmoment)
+  mts   <- computeZmoment(p_support, method = method)
+  meanZ <- mts$Zmean
+  varZ  <- mts$Zvar
+
+  # Degenerate case: Z is (essentially) a point mass, so the surrogate matches it exactly.
+  if (varZ <= .Machine$double.eps) {
+    return(list(var_Z = varZ, var_Y = var_Y, var_ratio = varZ / var_Y,
+                W2 = 0, norm_dist = 0))
+  }
+
+  # Reconstruct the atoms of Z and their probability masses for the coupling
+  p_prev <- c(0, p_support[-length(p_support)])
+  z      <- mapply(computeZ, f = p_support, f_prev = p_prev, method = method)
+  probs  <- p_support - p_prev
+  ok     <- which(probs > 0 & is.finite(z))
+  z      <- z[ok]
+  probs  <- probs[ok] / sum(probs[ok])
+
+  # Moment-matched continuous surrogate Ytilde (mean = meanZ, var = varZ):
+  # gamma for Fisher/Pearson, normal for George/Stouffer/Edgington.
+  if (method %in% c("fisher_mean", "fisher_median", "pearson")) {
+    shape <- meanZ^2 / varZ
+    scale <- varZ / meanZ
+    Qfun  <- function(u) qgamma(u, shape = shape, scale = scale)
+    dfun  <- function(y) dgamma(y, shape = shape, scale = scale)
+  } else {
+    sdZ  <- sqrt(varZ)
+    Qfun <- function(u) qnorm(u, mean = meanZ, sd = sdZ)
+    dfun <- function(y) dnorm(y, mean = meanZ, sd = sdZ)
+  }
+
+  # W2^2(Z, Ytilde) under the optimal (quantile) coupling, integrated atom by atom.
+  ord     <- order(z)
+  zs      <- z[ord]
+  cumv    <- cumsum(probs[ord])
+  cumprev <- c(0, cumv[-length(cumv)])
+  cumv[length(cumv)] <- 1
+  W2sq <- 0
+  for (i in seq_along(zs)) {
+    lo <- Qfun(cumprev[i])
+    hi <- Qfun(cumv[i])
+    if (!is.finite(lo)) lo <- -Inf
+    if (!is.finite(hi)) hi <-  Inf
+    if (hi <= lo) next
+    W2sq <- W2sq + integrate(function(y) (zs[i] - y)^2 * dfun(y),
+                             lower = lo, upper = hi,
+                             rel.tol = 1e-8, subdivisions = 1000L)$value
+  }
+  W2 <- sqrt(max(W2sq, 0))
+
+  list(var_Z     = varZ,
+       var_Y     = var_Y,
+       var_ratio = varZ / var_Y,
+       W2        = W2,
+       norm_dist = W2 / sqrt(var_Y))
+}

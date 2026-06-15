@@ -21,7 +21,7 @@ DPComb_tests(
 
 \item{xs}{Optional. A vector of observed discrete X statistics, from which the p-values in \code{ps} are obtained. It is not used if \code{ps} is given, but required if \code{ps} is NULL.}
 
-\item{side}{Sideness of p-values to be combined. One of "two" (default), "right" or "left".}
+\item{side}{sidedness of p-values to be combined. One of "two" (default), "right" or "left".}
 
 \item{x_support_probs}{Optional. A list containing \code{x_support} and \code{x_prob} vectors to characterize the null distributions of X statistics under the null distribution. For the i.i.d. case, where each element in \code{xs} follows the same distribution, it is a list of two vectors \code{x_support} and \code{x_prob}. For non-identical distributions, \code{x_support_probs} is required to be a list of lists, each sublist containing the \code{x_support} and \code{x_prob} vectors to define the null distributions of X, corresponding to the elements of \code{xs}. The number of sublists should equal the length of \code{xs} or \code{ps}.}
 
@@ -142,7 +142,7 @@ sapply(methods, function(m) DPComb_tests(ps=ps, x_distn_params=x_distn_params, m
 \references{
 Lancaster, HO (1949). The combination of probabilities arising from data in discrete distributions. Biometrika, 36(3/4), 370-382.
 
-Contador, Gonzalo and Wu, Zheyang (2024). A minimum Wasserstein distance approach to Fisher's combination of independent, discrete p-values. arXiv:2309.07692.
+Contador, Gonzalo and Wu, Zheyang (2025). A minimum Wasserstein distance approach to Fisher's combination of independent, discrete p-values. Scandinavian Journal of Statistics, 52(3), 1281-1300.
 
-Contador, Gonzalo and Wu, Zheyang (2025). Optimal methods for adjusting and combining independent discrete p-values.
+Contador, Gonzalo and Wu, Zheyang (2026). Optimal Adjustment and Combination of Independent Discrete p-Values. Under revision at the Journal of Computational and Graphical Statistics.
 }
